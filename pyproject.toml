@@ -1,0 +1,13 @@
+[project]
+name = "expense-tracker"
+version = "0.1.0"
+description = "Terminal Expense Tracker with Analytics"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "typer>=0.9.0",
+    "rich>=13.0.0",
+]
+
+[project.scripts]
+expense = "expense_tracker:app"
