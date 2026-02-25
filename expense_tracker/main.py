@@ -14,7 +14,7 @@ from rich.text import Text
 from . import services
 from . import analytics
 from . import database
-from .utils import parse_date, format_currency, validate_amount
+from .utils import parse_date, format_currency, validate_amount, parse_id_input
 
 app = typer.Typer(help="Terminal Expense Tracker with Analytics")
 console = Console(legacy_windows=True)
@@ -129,7 +129,7 @@ def action_list_expenses():
 
 
 def action_delete_expense() -> bool:
-    """Handle deleting expense interactively. Returns True on success."""
+    """Handle deleting expense(s) interactively. Returns True on success."""
     expenses = services.list_expenses()
 
     if not expenses:
@@ -156,25 +156,47 @@ def action_delete_expense() -> bool:
 
     console.print(table)
     console.print()
+    console.print("[cyan]Examples:[/cyan]")
+    console.print("  Single ID: [bold]5[/bold]")
+    console.print("  Comma-separated: [bold]1,3,5[/bold]")
+    console.print("  Range: [bold]2-6[/bold]")
+    console.print("  Combination: [bold]1,3,7-10[/bold]")
+    console.print()
 
-    choice = Prompt.ask("Enter expense ID to delete (or 'c' to cancel)", default="c")
+    choice = Prompt.ask("Enter expense ID(s) to delete (or 'c' to cancel)", default="c")
 
     if choice.lower() == 'c':
         console.print("[yellow]Cancelled.[/yellow]")
         return False
 
     try:
-        expense_id = int(choice)
-    except ValueError:
-        show_error("Expense ID must be an integer.")
+        ids_to_delete = parse_id_input(choice)
+    except ValueError as e:
+        show_error(str(e))
         return False
 
-    if services.remove_expense(expense_id):
-        show_success(f"Expense #{expense_id} deleted.")
-        return True
-    else:
-        show_error(f"Expense #{expense_id} not found.")
-        return False
+    result = services.remove_expenses(ids_to_delete)
+
+    deleted = result["deleted"]
+    not_found = result["not_found"]
+
+    if deleted:
+        if len(deleted) == 1:
+            show_success(f"Expense #{deleted[0]} deleted.")
+        else:
+            ids_str = ", ".join(f"#{id}" for id in deleted)
+            show_success(f"[green]{len(deleted)} expenses deleted:[/green] {ids_str}")
+
+    if not_found:
+        ids_str = ", ".join(f"#{id}" for id in not_found)
+        show_warning(f"[yellow]Not found:[/yellow] {ids_str}")
+
+    return bool(deleted)
+
+
+def show_warning(message: str):
+    """Display a warning message in yellow panel."""
+    console.print(Panel(f"[yellow]{message}[/yellow]", style="yellow", title="Warning"))
 
 
 def action_search_expenses():
@@ -826,14 +848,41 @@ def list():
 
 
 @app.command()
-def delete(expense_id: int = typer.Argument(..., help="Expense ID to delete")):
-    """Delete an expense by ID."""
+def delete(ids: str = typer.Argument(..., help="Expense ID(s) to delete. Supports: single ID (5), comma-separated (1,3,5), range (2-6), or combination (1,3,7-10)")):
+    """
+    Delete one or more expenses by ID.
+
+    Examples:
+        expense delete 5
+        expense delete 1,3,5
+        expense delete 2-6
+        expense delete 1,3,7-10
+    """
     database.init_db()
 
-    if services.remove_expense(expense_id):
-        console.print(f"[green][OK][/green] Expense #{expense_id} deleted.")
-    else:
-        console.print(f"[red]Error:[/red] Expense #{expense_id} not found.")
+    try:
+        ids_to_delete = parse_id_input(ids)
+    except ValueError as e:
+        console.print(f"[red]Error:[/red] {e}")
+        raise typer.Exit(1)
+
+    result = services.remove_expenses(ids_to_delete)
+
+    deleted = result["deleted"]
+    not_found = result["not_found"]
+
+    if deleted:
+        if len(deleted) == 1:
+            console.print(f"[green][OK][/green] Expense #{deleted[0]} deleted.")
+        else:
+            ids_str = ", ".join(f"#{id}" for id in deleted)
+            console.print(f"[green][OK][/green] [green]{len(deleted)} expenses deleted:[/green] {ids_str}")
+
+    if not_found:
+        ids_str = ", ".join(f"#{id}" for id in not_found)
+        console.print(f"[yellow]Warning:[/yellow] Not found: {ids_str}")
+
+    if not deleted:
         raise typer.Exit(1)
 
 

@@ -72,6 +72,48 @@ def delete_expense(expense_id: int) -> bool:
         return cursor.rowcount > 0
 
 
+def delete_multiple_expenses(expense_ids: list[int]) -> tuple[list[int], list[int]]:
+    """
+    Delete multiple expenses by ID in a single query.
+
+    Args:
+        expense_ids: List of expense IDs to delete.
+
+    Returns:
+        Tuple of (deleted_ids, not_found_ids):
+            - deleted_ids: IDs that were successfully deleted
+            - not_found_ids: IDs that didn't exist in the database
+    """
+    if not expense_ids:
+        return [], []
+
+    with get_connection() as conn:
+        cursor = conn.cursor()
+
+        # First, check which IDs exist
+        placeholders = ",".join("?" * len(expense_ids))
+        cursor.execute(
+            f"SELECT id FROM expenses WHERE id IN ({placeholders})",
+            expense_ids
+        )
+        existing_ids = {row["id"] for row in cursor.fetchall()}
+
+        # Determine which IDs exist and which don't
+        deleted_ids = [id for id in expense_ids if id in existing_ids]
+        not_found_ids = [id for id in expense_ids if id not in existing_ids]
+
+        # Delete existing expenses in a single query
+        if deleted_ids:
+            placeholders = ",".join("?" * len(deleted_ids))
+            cursor.execute(
+                f"DELETE FROM expenses WHERE id IN ({placeholders})",
+                deleted_ids
+            )
+            conn.commit()
+
+        return deleted_ids, not_found_ids
+
+
 def get_monthly_expenses(month_yyyy_mm: str) -> list[dict]:
     """Retrieve expenses for a specific month (YYYY-MM format)."""
     with get_connection() as conn:

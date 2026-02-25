@@ -26,6 +26,25 @@ def remove_expense(expense_id: int) -> bool:
     return database.delete_expense(expense_id)
 
 
+def remove_expenses(ids: list[int]) -> dict:
+    """
+    Delete multiple expenses by ID.
+
+    Args:
+        ids: List of expense IDs to delete.
+
+    Returns:
+        Dictionary with:
+            - "deleted": list of IDs that were successfully deleted
+            - "not_found": list of IDs that didn't exist
+    """
+    deleted_ids, not_found_ids = database.delete_multiple_expenses(ids)
+    return {
+        "deleted": deleted_ids,
+        "not_found": not_found_ids,
+    }
+
+
 def get_monthly_summary(month_yyyy_mm: str) -> dict:
     """Get summary of expenses for a specific month."""
     expenses = database.get_monthly_expenses(month_yyyy_mm)
