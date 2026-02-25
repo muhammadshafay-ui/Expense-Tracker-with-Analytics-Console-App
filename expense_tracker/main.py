@@ -175,6 +175,27 @@ def action_delete_expense() -> bool:
         show_error(str(e))
         return False
 
+    # Confirmation prompt for bulk deletion
+    if len(ids_to_delete) > 1:
+        ids_str = ", ".join(f"#{id}" for id in ids_to_delete)
+        console.print(
+            Panel(
+                f"[yellow]You are about to delete {len(ids_to_delete)} expenses:[/yellow] {ids_str}",
+                style="yellow",
+                title="! Confirmation Required"
+            )
+        )
+
+        while True:
+            confirm = Prompt.ask("Are you sure?", choices=["y", "n"], default="n")
+            if confirm.lower() in ["y", "yes"]:
+                break
+            elif confirm.lower() in ["n", "no"]:
+                console.print("[yellow]Deletion cancelled.[/yellow]")
+                return False
+            else:
+                console.print("[yellow]Please enter 'y' for yes or 'n' for no.[/yellow]")
+
     result = services.remove_expenses(ids_to_delete)
 
     deleted = result["deleted"]
@@ -865,6 +886,27 @@ def delete(ids: str = typer.Argument(..., help="Expense ID(s) to delete. Support
     except ValueError as e:
         console.print(f"[red]Error:[/red] {e}")
         raise typer.Exit(1)
+
+    # Confirmation prompt for bulk deletion
+    if len(ids_to_delete) > 1:
+        ids_str = ", ".join(f"#{id}" for id in ids_to_delete)
+        console.print(
+            Panel(
+                f"[yellow]You are about to delete {len(ids_to_delete)} expenses:[/yellow] {ids_str}",
+                style="yellow",
+                title="! Confirmation Required"
+            )
+        )
+
+        while True:
+            confirm = Prompt.ask("Are you sure? (y/n)", choices=["y", "n"], default="n")
+            if confirm.lower() in ["y", "yes"]:
+                break
+            elif confirm.lower() in ["n", "no"]:
+                console.print("[yellow]Deletion cancelled.[/yellow]")
+                raise typer.Exit(0)
+            else:
+                console.print("[yellow]Please enter 'y' for yes or 'n' for no.[/yellow]")
 
     result = services.remove_expenses(ids_to_delete)
 
